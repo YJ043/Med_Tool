@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admission Note - Present Illness (PI) 產生器</title>
+    <style>
+        :root {
+            --primary-color: #2b5797;
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #cccccc;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.5;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 10px;
+            margin-top: 0;
+            font-size: 24px;
+        }
+        h2 {
+            font-size: 16px;
+            color: #444;
+            background: #e9ecef;
+            padding: 6px 12px;
+            border-radius: 4px;
+            margin-top: 20px;
+            margin-bottom: 12px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .form-group.full-width {
+            grid-column: 1 / -1;
+        }
+        label {
+            font-weight: 600;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        input[type="text"], input[type="number"], select, textarea {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        textarea {
+            resize: vertical;
+            height: 8px0px;
+        }
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 10px;
+            padding: 5px 0;
+        }
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            font-weight: normal;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .checkbox-label input {
+            margin-right: 8px;
+        }
+        .btn-container {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            flex: 2;
+        }
+        .btn-primary:hover {
+            background-color: #1e3d6b;
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+            flex: 1;
+        }
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+        .output-section {
+            margin-top: 30px;
+            background: #f8f9fa;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 20px;
+        }
+        .output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .output-title {
+            font-weight: bold;
+            color: #2d3748;
+            font-size: 16px;
+        }
+        .copy-btn {
+            background: #e2e8f0;
+            border: none;
+            padding: 5px 10px;
+            font-size: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .copy-btn:hover {
+            background: #cbd5e0;
+        }
+        pre {
+            background: #2d3748;
+            color: #fff;
+            padding: 15px;
+            border-radius: 4px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            margin: 0;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Admission Note - Present Illness Prompt 產生器</h1>
+    <p style="font-size: 14px; color: #666; margin-top: -5px;">填寫下方結構化欄位，即可一鍵生成可複製給 AI 的 Prompt 提示詞，讓 AI 快速精準地幫您寫出完美的英文病歷段落。</p>
+    
+    <form id="piForm">
+        <!-- 區塊一：基本背景 -->
+        <h2>1. 基本背景與既往症 (Demographics & Comorbidities)</h2>
+        <div class="grid">
+            <div class="form-group">
+                <label for="age">年齡 (Age)</label>
+                <input type="number" id="age" placeholder="例如: 53" value="53">
+            </div>
+            <div class="form-group">
+                <label for="gender">性別 (Gender)</label>
+                <select id="gender">
+                    <option value="Female" selected>Female</option>
+                    <option value="Male">Male</option>
+                </select>
+            </div>
+            <div class="form-group full-width">
+                <label for="history">主要過去病史與慢性病 (Past Medical History, 一行一項)</label>
+                <textarea id="history" rows="4" placeholder="例如：&#10;left kidney and ureteral stones, s/p left ECIRS...&#10;type 2 DM&#10;HTN">left kidney and ureteral stones, s/p left ECIRS with PCNL and AIRS on 2026/05/29
+bilateral renal and ureteral stones, status post left PCN and bilateral URSM on 2025/07/16
+type 2 DM
+HTN
+hyperlipidemia
+rheumatoid arthritis</textarea>
+            </div>
+        </div>
+
+        <!-- 區塊二：近期醫療事件 -->
+        <h2>2. 近期相關醫療事件 (Recent Medical Events) <span style="font-weight:normal; font-size:12px; color:#666;">(選填，若無可留空)</span></h2>
+        <div class="grid">
+            <div class="form-group">
+                <label for="recEvent1">近期醫療事件 1 (如前次住院/開刀)</label>
+                <textarea id="recEvent1" placeholder="例如: In 2025/07, admitted due to bilateral ureteral stones with UTI, received left PCN and URSM.">In 2025/07, she was admitted due to bilateral ureteral stones complicated by a urinary tract infection. At that time, she received left PCN and URSM.</textarea>
+            </div>
+            <div class="form-group">
+                <label for="recEvent2">近期醫療事件 2 (如二次住院/手術/出院)</label>
+                <textarea id="recEvent2" placeholder="例如: In 2026/05, admitted again for persistent hydronephrosis, underwent left ECIRS on 05/29, discharged on 05/31.">Due to persistent left hydronephrosis and impacted ureteral stones, she was admitted again in 2026/05. She underwent left ECIRS with PCNL and AIRS on 2026/05/29 and was discharged on 2026/05/31.</textarea>
+            </div>
+        </div>
+
+        <!-- 區塊三：本次急性發作 -->
+        <h2>3. 本次發作病程與症狀 (Presenting Course & Symptoms)</h2>
+        <div class="grid">
+            <div class="form-group">
+                <label for="onsetDate">主要症狀開始日/持續天數</label>
+                <input type="text" id="onsetDate" placeholder="例如: 06/02 for three days" value="06/02 for three days">
+            </div>
+            <div class="form-group">
+                <label for="chiefComplaint">主要症狀表現 (Chief Complaint)</label>
+                <input type="text" id="chiefComplaint" placeholder="例如: intermittent fever" value="intermittent fever">
+            </div>
+            <div class="form-group full-width">
+                <label for="associatedSymptoms">伴隨症狀 (Associated Symptoms)</label>
+                <input type="text" id="associatedSymptoms" style="width: 100%;" placeholder="例如: chills, nausea, and dizziness" value="chills, nausea, and dizziness">
+            </div>
+            <div class="form-group full-width">
+                <label>重要否定症狀 (Pertinent Negatives - 可複選或自行補充)</label>
+                <div class="checkbox-group">
+                    <label class="checkbox-label"><input type="checkbox" value="gross hematuria" checked> gross hematuria</label>
+                    <label class="checkbox-label"><input type="checkbox" value="dysuria" checked> dysuria</label>
+                    <label class="checkbox-label"><input type="checkbox" value="flank pain" checked> flank pain</label>
+                    <label class="checkbox-label"><input type="checkbox" value="abdominal pain" checked> abdominal pain</label>
+                    <label class="checkbox-label"><input type="checkbox" value="diarrhea" checked> diarrhea</label>
+                    <label class="checkbox-label"><input type="checkbox" value="chest pain"> chest pain</label>
+                    <label class="checkbox-label"><input type="checkbox" value="shortness of breath"> SOB</label>
+                </div>
+                <input type="text" id="otherNegatives" placeholder="其他否定症狀(自行輸入，逗號隔開)，若無則留空">
+            </div>
+        </div>
+
+        <!-- 區塊四：急診求診與檢查結果 -->
+        <h2>4. 急診評估與數據 (ER Course & Workups)</h2>
+        <div class="grid">
+            <div class="form-group">
+                <label for="erDate">急診求診日期 (ER Visit Date)</label>
+                <input type="text" id="erDate" placeholder="例如: 06/04" value="06/04">
+            </div>
+            <div class="form-group">
+                <label for="vitalSigns">生命徵象 (Vital Signs)</label>
+                <input type="text" id="vitalSigns" placeholder="例如: T:37.2 P:121 R:18 BP:150/72" value="T:37.2 P:121 R:18 BP:150/72">
+            </div>
+            <div class="form-group">
+                <label for="labData">血檢異常數據 (Lab Data)</label>
+                <textarea id="labData" rows="2" placeholder="例如: leukocytosis(15900) with Neutrophil predominance(90.8), elevated CRP(190.74)">leukocytosis(15900) with neutrophil predominance(90.8) and elevated CRP(190.74)</textarea>
+            </div>
+            <div class="form-group">
+                <label for="urineData">尿液檢查結果 (Urine Routine)</label>
+                <textarea id="urineData" rows="2" placeholder="例如: pyuria (WBC esterase:3+, nitrite positive) and bacteriuria(2+)">pyuria (WBC esterase:3+, nitrite positive) and bacteriuria(2+)</textarea>
+            </div>
+            <div class="form-group">
+                <label for="imagingData">影像學檢查結果 (Imaging Studies)</label>
+                <input type="text" id="imagingData" placeholder="例如: CXR: patch consolidation and bilateral blunted CP angle" value="Chest X-ray showed patch consolidation and bilateral blunted CP angle">
+            </div>
+            <div class="form-group">
+                <label for="erManagement">急診處置/抗生素 (ER Treatment)</label>
+                <input type="text" id="erManagement" placeholder="例如: Antibiotic therapy with Ertapenem" value="Antibiotic therapy was given with Ertapenem">
+            </div>
+            <div class="form-group full-width">
+                <label for="impression">初步入院診斷 (Impression)</label>
+                <input type="text" id="impression" placeholder="例如: fever, suspect urinary infection" value="fever, suspect urinary infection">
+            </div>
+        </div>
+
+        <div class="btn-container">
+            <button type="button" class="btn-primary" onclick="generatePrompt()">產生 AI 提示詞 (Generate Prompt)</button>
+            <button type="button" class="btn-secondary" onclick="resetForm()">重設欄位</button>
+        </div>
+    </form>
+
+    <!-- 輸出區塊 -->
+    <div class="output-section" id="outputSection" style="display: none;">
+        <div class="output-header">
+            <span class="output-title">請複製下方文字，直接貼給 AI：</span>
+            <button class="copy-btn" onclick="copyToClipboard()">一鍵複製提示詞</button>
+        </div>
+        <pre id="promptOutput"></pre>
+    </div>
+</div>
+
+<script>
+function generatePrompt() {
+    const age = document.getElementById('age').value;
+    const gender = document.getElementById('gender').value;
+    const history = document.getElementById('history').value.trim();
+    const recEvent1 = document.getElementById('recEvent1').value.trim();
+    const recEvent2 = document.getElementById('recEvent2').value.trim();
+    const onsetDate = document.getElementById('onsetDate').value;
+    const chiefComplaint = document.getElementById('chiefComplaint').value;
+    const associatedSymptoms = document.getElementById('associatedSymptoms').value;
+    
+    // 收集否定症狀
+    let checkedNegatives = [];
+    const checkboxes = document.querySelectorAll('.checkbox-group input[type="checkbox"]:checked');
+    checkboxes.forEach(cb => checkedNegatives.push(cb.value));
+    
+    const otherNegs = document.getElementById('otherNegatives').value.trim();
+    if(otherNegs) {
+        otherNegs.split(',').forEach(item => {
+            if(item.trim()) checkedNegatives.push(item.trim());
+        });
+    }
+    const deniedText = checkedNegatives.length > 0 ? checkedNegatives.join(', ') : "None";
+
+    const erDate = document.getElementById('erDate').value;
+    const vitalSigns = document.getElementById('vitalSigns').value;
+    const labData = document.getElementById('labData').value.trim();
+    const urineData = document.getElementById('urineData').value.trim();
+    const imagingData = document.getElementById('imagingData').value;
+    const erManagement = document.getElementById('erManagement').value;
+    const impression = document.getElementById('impression').value;
+
+    // 建立 Prompt 內容
+    let prompt = `你現在是一位專業的醫學臨床導師（Medical Writing Expert）。請根據我提供的結構化臨床病史資料，幫我撰寫成一段醫學術語精準、流暢、邏輯嚴密且符合台灣醫學病歷寫作習慣的英文 Admission Note - Present Illness (PI) 段落。
+
+【基本背景與病史】
+- Age/Gender: ${age}-year-old ${gender}
+- Past History: 
+${history ? history : 'None'}
+
+【近期相關醫療事件】
+${recEvent1 ? '- Event 1: ' + recEvent1 : ''}
+${recEvent2 ? '- Event 2: ' + recEvent2 : ''}
+
+【本次發作症狀】
+- Onset & Main Symptom: began to suffer from ${chiefComplaint} starting from ${onsetDate}
+- Associated Symptoms: ${associatedSymptoms}
+- Pertinent Negatives (Denied): ${deniedText}
+
+【急診評估與檢查數據】
+- ER Visit Date: ${erDate}
+- ER Vital signs: ${vitalSigns}
+- Lab Data: ${labData}
+- Urine Routine: ${urineData}
+- Imaging: ${imagingData}
+- ER Management: ${erManagement}
+- Impression for Admission: Under the impression of ${impression}
+
+【病歷撰寫規範與要求】
+1. 請嚴格將上述資訊串聯成流暢的數個英文段落，一般建議分為 3 段：
+   - 第一段：基本背景與高度相關的過往慢性病、近期關聯手術史（建立病程連續性）。
+   - 第二段：本次急性症狀的發作時間、性質、伴隨症狀以及重要陰性鑑別症狀。
+   - 第三段：急診就醫經過、詳細數據（Vital signs, Lab, Urine, CXR/KUB）以及急診給予的初步處置（如抗生素）和最後的入院診斷。
+2. 英文語氣必須專業、標準，適當使用醫學慣用句型（例如：According to the patient, she began to suffer from... / Laboratory data revealed... / Under the impression of... she was admitted for further evaluation and management.）。
+3. 嚴格依照性別 (${gender}) 正確使用主格與所有格代名詞 (He/She, His/Her)。
+4. 請直接輸出最後的英文 PI 內容，不需要做額外的解釋。`;
+
+    document.getElementById('promptOutput').innerText = prompt;
+    document.getElementById('outputSection').style.display = 'block';
+    
+    // 自動滾動到輸出區
+    document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyToClipboard() {
+    const text = document.getElementById('promptOutput').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+        alert('提示詞已成功複製到剪貼簿！可以立刻貼給 AI 囉。');
+    }).catch(err => {
+        alert('複製失敗，請手動全選複製。');
+    });
+}
+
+function resetForm() {
+    if(confirm('確定要清空所有填寫內容嗎？')) {
+        document.getElementById('piForm').reset();
+        document.getElementById('outputSection').style.display = 'none';
+    }
+}
+</script>
+
+</body>
+</html>

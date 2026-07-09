@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病房病人清單 & SOAP 產生器</title>
+    <style>
+        :root {
+            --primary-color: #2b579a;
+            --tag-bg: #e1f5fe;
+            --tag-text: #0288d1;
+            --alert-bg: #ffebee;
+            --alert-text: #c62828;
+            --border-color: #ccc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Microsoft JhengHei";
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        /* 輸入區塊 - 列印時隱藏 */
+        .input-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            margin-bottom: 30px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 12px;
+            box-sizing: border-box;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+            resize: vertical;
+            font-family: monospace;
+        }
+
+        .btn-group {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #1e3f73;
+        }
+
+        button.print-btn {
+            background-color: #2e7d32;
+        }
+        button.print-btn:hover {
+            background-color: #1b5e20;
+        }
+
+        /* 病人卡片展示區 */
+        .patient-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 20px;
+        }
+
+        .patient-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            display: flex;
+            flex-direction: column;
+            break-inside: avoid; /* 防止列印時卡片被切斷 */
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--primary-color);
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+
+        .bed-no {
+            font-size: 18px;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .pat-info {
+            text-align: right;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .pat-name {
+            font-size: 16px;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .diagnosis {
+            font-size: 15px;
+            margin: 8px 0;
+            font-weight: 500;
+        }
+
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .tag {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: var(--tag-bg);
+            color: var(--tag-text);
+        }
+
+        /* 特殊標籤加強顏色 */
+        .tag.high-risk {
+            background-color: var(--alert-bg);
+            color: var(--alert-text);
+            font-weight: bold;
+        }
+
+        /* SOAP 區域 */
+        .soap-container {
+            margin-top: auto; /* 推到卡片底部對齊 */
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .soap-row {
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .soap-label {
+            width: 24px;
+            font-weight: bold;
+            color: var(--primary-color);
+            font-size: 16px;
+            margin-top: 4px;
+        }
+
+        .soap-input {
+            flex: 1;
+            min-height: 40px;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 6px;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        /* 列印特定樣式調整 */
+        @media print {
+            @page {
+                size: auto;     /* 不限制直橫向，由使用者在列印視窗中自行決定 */
+                margin: 0.6cm;  /* 適當留白避免列印邊緣裁切 */
+            }
+            
+            body {
+                background-color: white;
+                padding: 0;
+                margin: 0;
+            }
+            
+            .input-section, h1, .btn-group {
+                display: none !important;
+            }
+
+            .patient-grid {
+                display: block !important; /* 改為 block 配合分頁控制 */
+                height: auto !important;
+            }
+
+            .patient-card {
+                box-shadow: none;
+                border: 1px solid #000;
+                box-sizing: border-box;
+                float: left;
+                width: calc(50% - 10px); /* 左右各一 (扣除間距) */
+                height: calc(100vh); /* 卡片框框延伸到該頁底部 */
+                margin-right: 16px;
+                margin-bottom: 0;
+                display: flex;
+                flex-direction: column;
+                break-inside: avoid;
+            }
+
+            /* 每兩個卡片（一頁兩位）後自動換頁，並清除浮動 */
+            .patient-card:nth-child(2n) {
+                margin-right: 0;
+                page-break-after: always; /* 確保兩位一頁 */
+            }
+
+            .soap-container {
+                flex: 1; /* 填滿卡片剩餘的所有垂直空間 */
+                display: flex;
+                flex-direction: column;
+                margin-top: 6px;
+            }
+
+            .soap-row {
+                flex: 1; /* SOAP 四個區域高度均分 */
+                display: flex;
+                align-items: stretch;
+                margin-bottom: 2px;
+            }
+            .soap-input {
+                border: none !important;
+                border-bottom: 1px solid #000 !important; /* 轉為手寫橫線 */
+                border-radius: 0;
+                background: transparent;
+                height: 100% !important;
+                resize: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>病房巡房 SOAP 模板產生器</h1>
+    
+    <!-- 輸入區 -->
+    <div class="input-section">
+        <label style="font-weight: bold; display: block; margin-bottom: 8px;">請貼上病人清單文字：</label>
+        <textarea id="rawInput" placeholder="請直接將醫院系統複製的病人清單貼在此處..."></textarea>
+        <div class="btn-group">
+            <button onclick="generateTemplates()">產生巡房模板</button>
+            <button style="background-color: #e65100;" onclick="saveHtmlFile()">儲存目前的 HTML 檔</button>
+            <button class="print-btn" onclick="window.print()">列印 / 匯出 PDF</button>
+        </div>
+    </div>
+
+    <!-- 輸出區 -->
+    <div id="patientGrid" class="patient-grid">
+        <!-- 自動生成的卡片會放在這裡 -->
+    </div>
+</div>
+
+<script>
+    // 預填範例資料，方便使用者第一次直接測試
+    document.getElementById('rawInput').value = ``;
+
+    function generateTemplates() {
+        const rawText = document.getElementById('rawInput').value;
+        const grid = document.getElementById('patientGrid');
+        
+        // 先暫存目前畫面上既存的 SOAP 內容，以「床號_姓名」作為 Key
+        const savedSoap = {};
+        const currentCards = grid.querySelectorAll('.patient-card');
+        currentCards.forEach(card => {
+            const bed = card.querySelector('.bed-no')?.innerText || '';
+            const name = card.querySelector('.pat-name')?.innerText || '';
+            if (bed && name) {
+                const inputs = card.querySelectorAll('.soap-input');
+                savedSoap[`${bed}_${name}`] = Array.from(inputs).map(input => input.value);
+            }
+        });
+        
+        grid.innerHTML = ''; // 清空舊資料
+
+        // 依據換行切分，並過濾掉標題欄位與分隔線
+        const lines = rawText.split('\n')
+            .map(line => line.trim())
+            .filter(line => line.length > 0 && !line.startsWith('===') && !line.includes('病歷號碼'));
+
+        let patients = [];
+        
+        // 兩行一組進行解析
+        for (let i = 0; i < lines.length; i++) {
+            // 如果這一行看起來是基本資料（通常不以 '[' 開頭）
+            if (!lines[i].startsWith('[')) {
+                let currentPatient = {
+                    infoLine: lines[i],
+                    tags: []
+                };
+                // 檢查下一行是不是標籤行
+                if (i + 1 < lines.length && lines[i+1].startsWith('[')) {
+                    // 提取所有被 [] 包起來的內容
+                    const tagMatches = lines[i+1].match(/\[[^\]]+\]/g);
+                    if (tagMatches) {
+                        currentPatient.tags = tagMatches.map(t => t.replace(/[\[\]]/g, ''));
+                    }
+                    i++; // 跳過下一行
+                }
+                patients.push(currentPatient);
+            }
+        }
+
+        if (patients.length === 0) {
+            grid.innerHTML = '<p style="color:red; text-align:center; grid-column: 1/-1;">未能成功解析病人資料，請檢查輸入格式。</p>';
+            return;
+        }
+
+        // 開始渲染病人卡片
+        patients.forEach(pat => {
+            // 解析基本資料行 (用連續空格切分)
+            const parts = pat.infoLine.split(/\s+/);
+            
+            // 嘗試抓取關鍵欄位 (防呆：若欄位不足則用預設值)
+            const bed = parts[0] || '未知床號';
+            const nameInfo = parts[1] || '未知姓名';
+            const ageSex = parts[2] || '';
+            const admDate = parts[3] || '未知日期';
+            const admDays = parts[4] || '0';
+            const diagnosis = parts[parts.length - 1] || '未明診斷';
+
+            // 建立卡片 HTML
+            const card = document.createElement('div');
+            card.className = 'patient-card';
+
+            // 處理標籤的 HTML
+            let tagsHtml = '';
+            pat.tags.forEach(tag => {
+                // 只保留包含 "凝"、"過敏"、"手術排程"、"高危" 的標籤
+                if (!tag.includes('凝') && !tag.includes('過敏') && !tag.includes('手術排程') && !tag.includes('高危')) return;
+                
+                // 如果是高危病人，加入特殊樣式
+                const isHighRisk = tag.includes('高危') ? 'high-risk' : '';
+                tagsHtml += `<span class="tag ${isHighRisk}">${tag}</span>`;
+            });
+
+            // 檢查是否有該病人先前暫存的 SOAP 紀錄
+            const oldSoap = savedSoap[`${bed}_${nameInfo}`] || ['', '', '', ''];
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <div class="bed-no">${bed}</div>
+                    <div class="pat-info">
+                        <div class="pat-name">${nameInfo}</div>
+                        <div>${ageSex}</div>
+                        <div style="font-size: 12px; margin-top: 2px;">
+                            入: ${admDate.substring(0,4)}/${admDate.substring(4,6)}/${admDate.substring(6,8)} 
+                            (${Number(admDays)}天)
+                        </div>                        
+                    </div>
+                </div>
+                <div class="diagnosis"><strong>診斷：</strong>${diagnosis}</div>
+                <div class="tags-container">${tagsHtml}</div>
+                
+                <div class="soap-container">
+                    <div class="soap-row"><div class="soap-label">S</div><textarea class="soap-input" placeholder="Subjective...">${oldSoap[0]}</textarea></div>
+                    <div class="soap-row"><div class="soap-label">O</div><textarea class="soap-input" placeholder="Objective...">${oldSoap[1]}</textarea></div>
+                    <div class="soap-row"><div class="soap-label">A</div><textarea class="soap-input" placeholder="Assessment...">${oldSoap[2]}</textarea></div>
+                    <div class="soap-row"><div class="soap-label">P</div><textarea class="soap-input" placeholder="Plan...">${oldSoap[3]}</textarea></div>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    function saveHtmlFile() {
+        // 1. 在儲存前，將畫面上所有 textarea 目前動態輸入的內容同步寫入其內部的 HTML 屬性中
+        document.getElementById('rawInput').textContent = document.getElementById('rawInput').value;
+        
+        const cards = document.querySelectorAll('.patient-card');
+        cards.forEach(card => {
+            const inputs = card.querySelectorAll('.soap-input');
+            inputs.forEach(input => {
+                input.textContent = input.value;
+            });
+        });
+
+        // 2. 複製整份網頁的 HTML 結構，並包裝成可下載的 Blob 物件
+        const currentHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([currentHtml], { type: 'text/html;charset=utf-8' });
+        
+        // 3. 產生下載連結並自動觸發下載
+        const a = document.createElement('a');
+        const date = new Date();
+        const dateString = date.getFullYear() + String(date.getMonth() + 1).padStart(2, '0') + String(date.getDate()).padStart(2, '0');
+        a.download = `巡房SOAP紀錄_${dateString}.html`;
+        a.href = URL.createObjectURL(blob);
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    // 修改原本的 window.onload，讓它在載入時也能同步把存在內文的 SOAP 內容回填至畫面
+    window.onload = function() {
+
+        // 一併走查網頁中所有的 textarea，確保儲存於 textContent 的動態數值完整回填至 value
+        const textareas = document.querySelectorAll('textarea');
+        textareas.forEach(textarea => {
+            if (textarea.textContent) {
+                textarea.value = textarea.textContent;
+            }
+        });
+    };
+
+</script>
+
+</body>
+</html>
