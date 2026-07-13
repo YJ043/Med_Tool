@@ -216,9 +216,9 @@
                 box-sizing: border-box;
                 float: left;
                 width: calc(50% - 10px); /* 左右各一 (扣除間距) */
-                height: calc(100vh); /* 卡片框框延伸到該頁底部 */
+                height: auto !important; /* 讓卡片隨文字內容自動撐開，避免內容被截斷 */
                 margin-right: 16px;
-                margin-bottom: 0;
+                margin-bottom: 0px;
                 display: flex;
                 flex-direction: column;
                 break-inside: avoid;
@@ -238,7 +238,7 @@
             }
 
             .soap-row {
-                flex: 1; /* SOAP 四個區域高度均分 */
+                height: auto !important;
                 display: flex;
                 align-items: stretch;
                 margin-bottom: 2px;
@@ -250,7 +250,22 @@
                 background: transparent;
                 height: 100% !important;
                 resize: none;
+                display: none !important; /* 列印時隱藏輸入框，改用下方 print-text 顯示 */
             }
+            .print-text {
+                display: block !important;
+                flex: 1;
+                font-size: 14px;
+                white-space: pre-wrap; /* 保留換行符號且自動折行 */
+                word-break: break-all;
+                border-bottom: 1px solid #000;
+                min-height: 40px; /* 沒文字時維持基本手寫高度 */
+                padding-bottom: 4px;
+            }
+        }
+        /* 預設在螢幕上隱藏列印專用文字區塊 */
+        .print-text {
+            display: none;
         }
     </style>
 </head>
@@ -378,14 +393,22 @@
                 <div class="tags-container">${tagsHtml}</div>
                 
                 <div class="soap-container">
-                    <div class="soap-row"><div class="soap-label">S</div><textarea class="soap-input" placeholder="Subjective...">${oldSoap[0]}</textarea></div>
-                    <div class="soap-row"><div class="soap-label">O</div><textarea class="soap-input" placeholder="Objective...">${oldSoap[1]}</textarea></div>
-                    <div class="soap-row"><div class="soap-label">A</div><textarea class="soap-input" placeholder="Assessment...">${oldSoap[2]}</textarea></div>
-                    <div class="soap-row"><div class="soap-label">P</div><textarea class="soap-input" placeholder="Plan...">${oldSoap[3]}</textarea></div>
+                    <div class="soap-row"><div class="soap-label">S</div><textarea class="soap-input" oninput="syncPrintText(this)" placeholder="Subjective...">${oldSoap[0]}</textarea><div class="print-text">${oldSoap[0]}</div></div>
+                    <div class="soap-row"><div class="soap-label">O</div><textarea class="soap-input" oninput="syncPrintText(this)" placeholder="Objective...">${oldSoap[1]}</textarea><div class="print-text">${oldSoap[1]}</div></div>
+                    <div class="soap-row"><div class="soap-label">A</div><textarea class="soap-input" oninput="syncPrintText(this)" placeholder="Assessment...">${oldSoap[2]}</textarea><div class="print-text">${oldSoap[2]}</div></div>
+                    <div class="soap-row"><div class="soap-label">P</div><textarea class="soap-input" oninput="syncPrintText(this)" placeholder="Plan...">${oldSoap[3]}</textarea><div class="print-text">${oldSoap[3]}</div></div>
                 </div>
             `;
             grid.appendChild(card);
         });
+    }
+
+    // 當使用者在網頁上輸入時，即時將內容同步到列印區塊
+    function syncPrintText(textarea) {
+        const printDiv = textarea.nextElementSibling;
+        if (printDiv && printDiv.classList.contains('print-text')) {
+            printDiv.textContent = textarea.value;
+        }
     }
 
     function saveHtmlFile() {
@@ -397,6 +420,10 @@
             const inputs = card.querySelectorAll('.soap-input');
             inputs.forEach(input => {
                 input.textContent = input.value;
+                // 同步更新備份 HTML 中的 print-text
+                if (input.nextElementSibling) {
+                    input.nextElementSibling.textContent = input.value;
+                }
             });
         });
 
