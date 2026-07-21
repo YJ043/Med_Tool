@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>病房病人清單 & SOAP 產生器</title>
+    <title>Patient List Generator</title>
     <style>
         :root {
             --primary-color: #2b579a;
@@ -192,7 +192,7 @@
         @media print {
             @page {
                 size: auto;     /* 不限制直橫向，由使用者在列印視窗中自行決定 */
-                margin: 0.6cm;  /* 適當留白避免列印邊緣裁切 */
+                margin: 0.5cm;  /* 適當留白避免列印邊緣裁切 */
             }
             
             body {
@@ -206,42 +206,42 @@
             }
 
             .patient-grid {
-                display: block !important; /* 改為 block 配合分頁控制 */
-                height: auto !important;
+               display: block !important;
+               width: 100%;
             }
 
             .patient-card {
                 box-shadow: none;
                 border: 1px solid #000;
                 box-sizing: border-box;
-                float: left;
-                width: calc(50% - 10px); /* 左右各一 (扣除間距) */
-                height: auto !important; /* 讓卡片隨文字內容自動撐開，避免內容被截斷 */
-                margin-right: 16px;
-                margin-bottom: 0px;
+                width: 100%;
+                height: calc(100vh - 1cm) !important; /* 強制延伸至頁面底部 */
+                margin: 0 0 0 0;
+                padding: 10px;
                 display: flex;
                 flex-direction: column;
                 break-inside: avoid;
-            }
-
-            /* 每兩個卡片（一頁兩位）後自動換頁，並清除浮動 */
-            .patient-card:nth-child(2n) {
-                margin-right: 0;
-                page-break-after: always; /* 確保兩位一頁 */
+                page-break-after: always;
             }
 
             .soap-container {
                 flex: 1; /* 填滿卡片剩餘的所有垂直空間 */
                 display: flex;
                 flex-direction: column;
+                flex-wrap: wrap; /* 放不下時自動向右換欄 */
+                align-content: stretch;
+                row-gap: 8px;
+                column-gap: 16px;
                 margin-top: 6px;
+                  min-height: 0; /* 允許垂直伸縮 *//
             }
 
             .soap-row {
-                height: auto !important;
                 display: flex;
                 align-items: stretch;
-                margin-bottom: 2px;
+                flex: 1 1 0%; /* 自動平分剩餘高度，放不下時會推進右側欄位 */
+                width: calc(50% - 8px); /* 第一欄寬度佔據左半邊 */
+                box-sizing: border-box;
             }
             .soap-input {
                 border: none !important;
@@ -259,7 +259,7 @@
                 white-space: pre-wrap; /* 保留換行符號且自動折行 */
                 word-break: break-all;
                 border-bottom: 1px solid #000;
-                min-height: 40px; /* 沒文字時維持基本手寫高度 */
+                min-height: 20px;
                 padding-bottom: 4px;
             }
         }
@@ -272,14 +272,14 @@
 <body>
 
 <div class="container">
-    <h1>病房巡房 SOAP 模板產生器</h1>
+    <h1>Patient List Generator</h1>
     
     <!-- 輸入區 -->
     <div class="input-section">
         <label style="font-weight: bold; display: block; margin-bottom: 8px;">請貼上病人清單文字：</label>
         <textarea id="rawInput" placeholder="請直接將醫院系統複製的病人清單貼在此處..."></textarea>
         <div class="btn-group">
-            <button onclick="generateTemplates()">產生巡房模板</button>
+            <button onclick="generateTemplates()">產生模板</button>
             <button style="background-color: #e65100;" onclick="saveHtmlFile()">儲存目前的 HTML 檔</button>
             <button class="print-btn" onclick="window.print()">列印 / 匯出 PDF</button>
         </div>
@@ -435,7 +435,7 @@
         const a = document.createElement('a');
         const date = new Date();
         const dateString = date.getFullYear() + String(date.getMonth() + 1).padStart(2, '0') + String(date.getDate()).padStart(2, '0');
-        a.download = `巡房SOAP紀錄_${dateString}.html`;
+        a.download = `SOAP_${dateString}.html`;
         a.href = URL.createObjectURL(blob);
         a.click();
         URL.revokeObjectURL(a.href);
